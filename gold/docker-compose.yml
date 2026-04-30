@@ -1,0 +1,185 @@
+
+
+
+# =============================================================================
+# AI Employee Vault - Production Docker Compose (Gold Tier)
+# =============================================================================
+# Services:
+#   - PostgreSQL: Database for Odoo
+#   - Odoo: ERP/CRM platform (Community Edition)
+#   - MCP Email Server: Node.js email service
+#   - Task Processor: Python intelligent task processor
+#   - Redis (optional): For future scaling & caching
+#
+# Usage:
+#   docker compose up -d          # Start all services
+#   docker compose down           # Stop all services
+#   docker compose logs -f        # View logs
+#   docker compose ps             # Check service status
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # PostgreSQL Database
+  # ---------------------------------------------------------------------------
+  # Primary database for Odoo and application data
+  # Uses persistent volume to survive container rebuilds
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:15
+    container_name: aivault-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-odoo}
+      POSTGRES_USER: ${POSTGRES_USER:-odoo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-odoo_secure_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - aivault-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-odoo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ---------------------------------------------------------------------------
+  # Odoo Community Edition
+  # ---------------------------------------------------------------------------
+  # Official Odoo image with custom addons support
+  # Connects to PostgreSQL for data persistence
+  # Accessible at http://localhost:8069
+  # ---------------------------------------------------------------------------
+  odoo:
+    image: odoo:18
+    container_name: aivault-odoo
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HOST: postgres
+      PORT: 5432
+      USER: ${POSTGRES_USER:-odoo}
+      PASSWORD: ${POSTGRES_PASSWORD:-odoo_secure_password}
+      HOST_PASSWORD: ${POSTGRES_PASSWORD:-odoo_secure_password}
+    ports:
+      - "8069:8069"
+    volumes:
+      - odoo_data:/var/lib/odoo
+      - ./odoo/custom_addons:/mnt/extra-addons  # Optional custom modules
+      - ./odoo.conf:/etc/odoo/odoo.conf  # Custom config with known master password
+    networks:
+      - aivault-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8069 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # ---------------------------------------------------------------------------
+  # MCP Email Server
+  # ---------------------------------------------------------------------------
+  # Node.js Express server providing email capabilities via MCP protocol
+  # Handles Gmail sending, reading, and processing
+  # Accessible at http://localhost:3001 (mapped for external access)
+  # ---------------------------------------------------------------------------
+  mcp-email:
+    build:
+      context: .mcp-servers/email-mcp
+      dockerfile: ../../.docker/email-mcp.Dockerfile
+    container_name: aivault-mcp-email
+    restart: always
+    env_file:
+      - .mcp-servers/email-mcp/.env
+    environment:
+      PORT: 3001
+      HOST: 0.0.0.0
+    ports:
+      - "3001:3001"
+    networks:
+      - aivault-network
+    depends_on:
+      - redis
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ---------------------------------------------------------------------------
+  # Task Processor
+  # ---------------------------------------------------------------------------
+  # Python service that processes tasks from Needs_Action queue
+  # Runs process_tasks.py continuously with Qwen CLI integration
+  # Mounts project directory for live code updates without rebuild
+  # ---------------------------------------------------------------------------
+  task-processor:
+    build:
+      context: .
+      dockerfile: .docker/task-processor.Dockerfile
+    container_name: aivault-task-processor
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      VAULT_PATH: /app
+      QWEN_API_KEY: ${QWEN_API_KEY}
+      MCP_EMAIL_URL: http://mcp-email:3001
+      MCP_LINKEDIN_URL: http://mcp-linkedin:3002  # Future LinkedIn MCP server
+    volumes:
+      - .:/app  # Mount project for live reload (remove in production if desired)
+      - /app/node_modules  # Prevent overwriting node_modules
+    networks:
+      - aivault-network
+    depends_on:
+      - mcp-email
+      - redis
+
+  # ---------------------------------------------------------------------------
+  # Redis (Optional - For Future Scaling)
+  # ---------------------------------------------------------------------------
+  # In-memory cache and message broker
+  # Currently used for session caching, will support task queue in future
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: aivault-redis
+    restart: always
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-redis_secure_password}
+    volumes:
+      - redis_data:/data
+    networks:
+      - aivault-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis_secure_password}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+# =============================================================================
+# Named Volumes
+# =============================================================================
+# Persistent storage that survives container removal/recreation
+# =============================================================================
+volumes:
+  postgres_data:
+    driver: local
+  odoo_data:
+    driver: local
+  redis_data:
+    driver: local
+
+# =============================================================================
+# Networks
+# =============================================================================
+# Custom bridge network for service isolation and DNS resolution
+# Services can reach each other using service names as hostnames
+# =============================================================================
+networks:
+  aivault-network:
+    driver: bridge

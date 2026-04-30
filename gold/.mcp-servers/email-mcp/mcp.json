@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "email": {
+      "command": "node",
+      "args": [
+        "D:\\shn\\AI_Employee_Vault\\.mcp-servers\\email-mcp\\index.js"
+      ],
+      "cwd": "D:\\shn\\AI_Employee_Vault\\.mcp-servers\\email-mcp",
+      "env": {
+        "GMAIL_CREDENTIALS": "D:\\shn\\AI_Employee_Vault\\credentials.json",
+        "GMAIL_USER": "your-email@gmail.com",
+        "GMAIL_ACCESS_TOKEN": "your-access-token",
+        "GMAIL_REFRESH_TOKEN": "your-refresh-token",
+        "MCP_PORT": "3001"
+      }
+    }
+  }
+}
+

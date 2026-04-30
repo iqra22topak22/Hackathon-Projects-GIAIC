@@ -1,0 +1,9 @@
+# Docker Ignore for MCP Email Server
+node_modules
+npm-debug.log
+.env
+.env.local
+.git
+*.md
+test/
+tests/

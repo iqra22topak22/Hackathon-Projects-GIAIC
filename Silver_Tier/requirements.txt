@@ -1,0 +1,37 @@
+# AI Employee Vault - Bronze Tier Dependencies
+# =============================================
+
+# File system monitoring
+watchdog>=3.0.0
+
+# YAML parsing for frontmatter
+PyYAML>=6.0
+
+# Environment variable management
+python-dotenv>=1.0.0
+
+# Date/time handling (built-in, but pinned for consistency)
+python-dateutil>=2.8.2
+
+# =============================================================================
+# Gmail Watcher - Silver Tier Dependencies
+# =============================================================================
+
+# Google API client libraries
+google-auth>=2.23.0
+google-auth-oauthlib>=1.0.0
+google-api-python-client>=2.80.0
+
+# =============================================================================
+# WhatsApp Watcher - Silver Tier Dependencies
+# =============================================================================
+
+# Playwright for browser automation
+playwright>=1.40.0
+
+# =============================================================================
+# LinkedIn Poster - Silver Tier Dependencies
+# =============================================================================
+
+# HTTP client for LinkedIn API
+requests>=2.31.0

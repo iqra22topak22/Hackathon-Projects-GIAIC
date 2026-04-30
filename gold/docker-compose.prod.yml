@@ -1,0 +1,119 @@
+# =============================================================================
+# AI Employee Vault - Production Docker Compose Override
+# =============================================================================
+# This file extends docker-compose.yml with production-specific settings
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # Task Processor - Production Hardening
+  # ---------------------------------------------------------------------------
+  task-processor:
+    # Remove live reload volume mount in production
+    volumes:
+      - app_data:/app  # Use named volume instead of bind mount
+    # Resource limits to prevent memory leaks
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    # Reduce restart policy for production stability
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Odoo - Production Hardening
+  # ---------------------------------------------------------------------------
+  odoo:
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 1G
+    # Production workers
+    environment:
+      LIMIT_MEMORY_HARD: 3221225472  # 3GB
+      LIMIT_MEMORY_SOFT: 2684354560  # 2.5GB
+      WORKERS: 4
+
+  # ---------------------------------------------------------------------------
+  # PostgreSQL - Production Hardening
+  # ---------------------------------------------------------------------------
+  postgres:
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    # Production PostgreSQL settings
+    command: >
+      postgres
+      -c max_connections=100
+      -c shared_buffers=512MB
+      -c effective_cache_size=1536MB
+      -c maintenance_work_mem=128MB
+      -c checkpoint_completion_target=0.9
+      -c wal_buffers=16MB
+      -c default_statistics_target=100
+      -c random_page_cost=1.1
+      -c effective_io_concurrency=200
+
+  # ---------------------------------------------------------------------------
+  # Redis - Production Hardening
+  # ---------------------------------------------------------------------------
+  redis:
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+    # Production Redis settings
+    command: >
+      redis-server
+      --appendonly yes
+      --requirepass ${REDIS_PASSWORD}
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --protected-mode yes
+
+  # ---------------------------------------------------------------------------
+  # MCP Email Server - Production Hardening
+  # ---------------------------------------------------------------------------
+  mcp-email:
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+# Production volumes
+volumes:
+  app_data:
+    driver: local
+
+# Production logging
+# x-logging: &default-logging
+#   driver: json-file
+#   options:
+#     max-size: "10m"
+#     max-file: "3"

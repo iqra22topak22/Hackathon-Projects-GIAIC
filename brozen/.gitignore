@@ -1,0 +1,76 @@
+# AI Employee Vault - Git Ignore
+# =================================
+
+# Environment files
+.env
+.env.local
+.env.*
+!.env.example
+
+# MCP server environment files
+.mcp-servers/**/.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+.venv/
+
+# Logs
+Logs/*.log
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temporary files
+*.tmp
+*.temp
+
+# =================================
+# Sensitive Files - DO NOT COMMIT
+# =================================
+
+# Authentication & Credentials
+token.json
+credentials.json
+*.pem
+*.key
+*.crt
+
+# WhatsApp Session (contains browser auth data)
+whatsapp_session/
+
+# API Keys & Secrets
+*.secret
+*secret*
+*api_key*
+*_key.json
+
+# Personal Data
+*.pdf
+*.doc
+*.docx
+*.xls
+*.xlsx
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Local configuration overrides
+config.local.json
+settings.local.json

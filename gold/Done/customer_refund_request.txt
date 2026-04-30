@@ -1,0 +1,6 @@
+Customer: John Doe
+Request: Process refund for order #12345
+Amount: $99.99
+Reason: Product defective
+Priority: High
+Contact: john.doe@email.com

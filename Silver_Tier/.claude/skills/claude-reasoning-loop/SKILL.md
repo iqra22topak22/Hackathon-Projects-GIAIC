@@ -1,0 +1,449 @@
+# Claude Reasoning Loop & Plan Generator Skill
+
+## Overview
+Automated reasoning agent that processes files from `Needs_Action/` folder, analyzes them using Claude AI reasoning, generates structured plans with checkboxes, and manages Human-in-the-Loop (HITL) approvals.
+
+## Purpose
+This skill implements the core Silver Tier requirement: **Claude Reasoning Loop** for intelligent task processing with proper approval workflows.
+
+---
+
+## ⚠️ Important: Ralph Wiggum Reasoning Loop
+
+The **Ralph Wiggum Loop** ensures tasks are completed through iterative reasoning:
+
+```
+Task File → Claude Analysis → Plan Creation → Execution → Completion Check
+     ↑                                                        │
+     └────────────────── Loop (max 8-10 iterations) ──────────┘
+```
+
+**Loop Exit Conditions:**
+- All checkboxes in Plan.md are ticked (✓)
+- File moved to `Done/` folder
+- Max iterations reached (escalate to human)
+
+---
+
+## How It Works
+
+### 1. File Sources
+Processes files from `Needs_Action/`:
+- `email_*.md` - Gmail emails (from Gmail Watcher)
+- `whatsapp_*.md` - WhatsApp messages (from WhatsApp Watcher)
+- `file_*.md` - Generic file drops
+- `linkedin_*.md` - LinkedIn posts/drafts
+
+### 2. Reasoning Process
+
+For each file, Claude performs:
+
+1. **Read & Understand**
+   - Parse file content and frontmatter
+   - Identify type (email, whatsapp, task, etc.)
+   - Extract sender, subject, urgency
+
+2. **Context Analysis**
+   - Check `Company_Handbook.md` for rules
+   - Check `Business_Goals.md` for priorities
+   - Identify sensitive actions (payments, replies, posts)
+
+3. **Plan Generation**
+   - Create step-by-step plan with checkboxes
+   - Estimate complexity (1-5 steps)
+   - Identify required approvals
+
+4. **HITL Routing**
+   - **Sensitive actions** → `Pending_Approval/`
+   - **Normal actions** → `Plans/`
+   - **Auto-completable** → Direct execution
+
+### 3. Approval Categories
+
+**Requires Human Approval:**
+- Email replies to customers/partners
+- LinkedIn posts (public content)
+- Payments or refunds
+- External communications
+- Policy exceptions
+
+**Auto-Approved:**
+- Internal task creation
+- File organization
+- Data entry
+- Status updates
+
+---
+
+## Files & Folders
+
+```
+AI_Employee_Vault/
+├── .claude/skills/claude-reasoning-loop/
+│   ├── SKILL.md                    # This documentation
+│   └── claude_reasoning_loop.py    # Main skill script
+├── Needs_Action/                   # Input folder
+│   ├── email_*.md
+│   ├── whatsapp_*.md
+│   ├── file_*.md
+│   └── linkedin_*.md
+├── Plans/                          # Auto-approved plans
+│   └── plan_*.md
+├── Pending_Approval/               # Requires human approval
+│   └── approval_*.md
+├── Done/                           # Completed tasks
+├── Logs/
+│   └── reasoning_loop.log
+├── Company_Handbook.md             # Rules & policies
+└── Business_Goals.md               # Priorities & goals
+```
+
+---
+
+## Usage
+
+### Process All Files (Default)
+```bash
+python process_tasks.py
+```
+
+### Single File Mode
+```bash
+python process_tasks.py --single
+```
+
+### Dry-Run Mode (Test)
+```bash
+python process_tasks.py --dry-run
+```
+
+### Verbose Logging
+```bash
+python process_tasks.py --verbose
+```
+
+### Direct Skill Invocation
+```bash
+python .claude/skills/claude-reasoning-loop/claude_reasoning_loop.py --file Needs_Action/email_123.md
+```
+
+---
+
+## Plan.md Format
+
+```markdown
+---
+type: plan
+source_file: email_123.md
+created: 2026-03-25T01:30:00
+status: in_progress / completed / pending_approval
+iterations: 1
+---
+
+# Task Plan: Customer Inquiry - Product Demo Request
+
+## Objective
+Process customer email requesting product demo and schedule follow-up.
+
+## Context
+- **From**: john.doe@example.com
+- **Subject**: Demo Request for AI Employee
+- **Type**: Customer Inquiry
+- **Urgency**: Normal
+
+## Steps
+- [x] Email received and analyzed
+- [x] Claude reasoning completed
+- [x] Plan created
+- [ ] Draft reply created (Pending_Approval)
+- [ ] Human approval obtained
+- [ ] Reply sent
+- [ ] Follow-up task created
+- [ ] File moved to Done
+
+## Required Approvals
+- Email reply content (Pending_Approval/approval_email_123.md)
+
+## Claude Reasoning Notes
+
+### Situation Analysis
+Customer is requesting a product demo. This is a sales opportunity.
+According to Company_Handbook.md, all customer communications should be
+professional and timely.
+
+### Rules Applied
+- Company_Handbook.md: "Respond to requests in a timely manner"
+- Business_Goals.md: Revenue target $10K/month - prioritize sales leads
+
+### Sensitivity Check
+- **Email Reply Required**: Yes → Human approval needed
+- **Payment/Refund**: No
+- **Public Content**: No
+- **Policy Exception**: No
+
+### Recommended Actions
+1. Draft professional reply offering demo slots
+2. Get approval before sending
+3. Create follow-up task in 3 days if no response
+
+## Related Files
+- Source: `Needs_Action/email_123.md`
+- Approval: `Pending_Approval/approval_email_123.md`
+
+---
+*Generated by Claude Reasoning Loop - Iteration 1*
+```
+
+---
+
+## Approval File Format
+
+```markdown
+---
+type: approval_request
+source_file: email_123.md
+created: 2026-03-25T01:30:00
+status: pending / approved / rejected
+action_type: email_reply
+---
+
+# Approval Required: Email Reply
+
+## Summary
+Customer inquiry requiring reply. Approval needed before sending.
+
+## Proposed Action
+Send reply email to john.doe@example.com
+
+## Draft Content
+
+```
+Subject: Re: Demo Request for AI Employee
+
+Dear John,
+
+Thank you for your interest in our AI Employee system...
+
+[Full email draft]
+```
+
+## Reasoning
+- Customer requested demo (sales opportunity)
+- Reply drafted per Company_Handbook.md guidelines
+- Professional tone, clear CTA
+
+## Risk Assessment
+- **Financial Risk**: None
+- **Reputation Risk**: Low (standard reply)
+- **Policy Compliance**: Compliant
+
+## Actions
+- [ ] Approved - Send reply
+- [ ] Needs revision - See comments
+- [ ] Rejected - Do not send
+
+## Comments
+<!-- Human reviewer can add comments here -->
+
+---
+*Created by Claude Reasoning Loop*
+```
+
+---
+
+## Integration with process_tasks.py
+
+The skill integrates with `process_tasks.py` via:
+
+### 1. File Scanner
+```python
+files = get_files_to_process(config, logger)
+# Returns: [email_*.md, whatsapp_*.md, file_*.md, linkedin_*.md]
+```
+
+### 2. Claude Reasoning Call
+```python
+result = claude_reasoning_loop(
+    file_path=file_path,
+    config=config,
+    logger=logger,
+    max_iterations=8
+)
+```
+
+### 3. Plan Creation
+```python
+plan_path = create_plan_file(
+    source_file=file_path,
+    analysis=claude_analysis,
+    config=config,
+    logger=logger
+)
+```
+
+### 4. HITL Routing
+```python
+if requires_approval:
+    approval_path = create_approval_file(...)
+else:
+    # Auto-approved, execute directly
+    execute_plan(...)
+```
+
+### 5. Loop Check
+```python
+while not is_complete(plan_path) and iterations < max_iterations:
+    # Re-run Claude reasoning
+    # Update plan checkboxes
+    iterations += 1
+```
+
+---
+
+## Environment Variables
+
+Add to `.env`:
+```env
+# Claude Reasoning Loop
+CLAUDE_API_KEY=sk-ant-...  # Optional for Bronze tier
+CLAUDE_MODEL=claude-sonnet-4-20250514
+CLAUDE_MAX_ITERATIONS=8
+
+# Processing Settings
+GMAIL_PROCESS_ENABLED=true
+WHATSAPP_PROCESS_ENABLED=true
+AUTO_APPROVE_INTERNAL_TASKS=true
+
+# Logging
+LOG_LEVEL=INFO  # DEBUG, INFO, WARNING, ERROR
+```
+
+---
+
+## Error Handling
+
+### Claude API Unavailable
+```
+Fallback: Use keyword-based analysis (Bronze tier mode)
+Log: WARNING | Claude API unavailable, using fallback analysis
+```
+
+### Max Iterations Reached
+```
+Action: Escalate to human
+Create: Pending_Approval/escalation_*.md
+Log: ERROR | Max iterations reached for task XYZ
+```
+
+### Approval Timeout (>24 hours)
+```
+Action: Send reminder notification
+Log: WARNING | Approval pending >24h for task XYZ
+```
+
+---
+
+## Testing Checklist
+
+- [ ] File scanned from Needs_Action/
+- [ ] Claude reasoning executed
+- [ ] Plan.md created with checkboxes
+- [ ] Sensitive actions routed to Pending_Approval/
+- [ ] Normal actions auto-approved
+- [ ] Loop completes (all checkboxes ticked)
+- [ ] File moved to Done/
+- [ ] Dashboard.md updated
+- [ ] Logs written correctly
+
+---
+
+## Example Workflow
+
+### Scenario: Customer Email Inquiry
+
+1. **Email arrives** → `Needs_Action/email_abc123.md`
+2. **Scanner picks up** → `process_tasks.py` runs
+3. **Claude analyzes**:
+   - Type: Customer inquiry
+   - Action: Reply required
+   - Sensitivity: External communication → Approval needed
+4. **Plan created** → `Plans/plan_email_abc123.md`
+5. **Approval created** → `Pending_Approval/approval_email_abc123.md`
+6. **Human reviews** → Approves reply
+7. **Reply sent** → Gmail API
+8. **Plan updated** → All checkboxes ticked
+9. **File moved** → `Done/email_abc123.md`
+10. **Dashboard updated** → Activity logged
+
+---
+
+## Ralph Wiggum Loop Implementation
+
+```python
+def ralph_wiggum_loop(file_path, config, logger, max_iterations=8):
+    """
+    Ralph Wiggum Reasoning Loop:
+    Keep iterating until task is complete or max reached.
+    """
+    iterations = 0
+    plan_path = None
+
+    while iterations < max_iterations:
+        # Run Claude reasoning
+        analysis = claude_reasoning(file_path, config, logger)
+
+        # Create/update plan
+        plan_path = create_or_update_plan(file_path, analysis, config, logger)
+
+        # Check completion
+        if is_plan_complete(plan_path, logger):
+            logger.info(f"✓ Task complete in {iterations + 1} iterations")
+            break
+
+        # Execute next step
+        execute_next_step(plan_path, analysis, config, logger)
+
+        iterations += 1
+
+    if iterations >= max_iterations:
+        logger.error(f"✗ Max iterations reached, escalating to human")
+        escalate_to_human(file_path, plan_path, config, logger)
+
+    return plan_path
+```
+
+---
+
+## Security Notes
+
+⚠️ **Never auto-execute without approval:**
+- External emails
+- Public posts (LinkedIn, social media)
+- Payments or refunds
+- Policy exceptions
+
+⚠️ **Always log:**
+- All Claude reasoning steps
+- Approval decisions
+- Execution actions
+
+⚠️ **Maintain audit trail:**
+- Keep all files in Done/
+- Record iterations in plan metadata
+- Log all API calls
+
+---
+
+## Changelog
+
+### v1.0 (2026-03-25)
+- Initial implementation
+- Ralph Wiggum reasoning loop
+- HITL approval workflow
+- Integration with process_tasks.py
+- Support for email, whatsapp, file, linkedin types
+
+---
+
+*Created for Silver Tier Hackathon - Claude Reasoning Loop Agent*
+*Last updated: 2026-03-25*
